@@ -10,4 +10,26 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+let redirectionSessionEnCours = false;
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error.response?.status;
+    const message = error.response?.data?.message || '';
+    const sessionInvalide = status === 401
+      || (status === 403 && /token invalide|token.*expir|token manquant/i.test(message));
+
+    if (sessionInvalide && localStorage.getItem('token') && !redirectionSessionEnCours) {
+      redirectionSessionEnCours = true;
+      const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.replace(`/login?session=expired&returnTo=${encodeURIComponent(returnTo)}`);
+    }
+
+    return Promise.reject(error);
+  },
+);
+
 export default api;

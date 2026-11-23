@@ -57,7 +57,10 @@ function PasswordField({ label, placeholder, value, onChange }) {
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const onboarding = new URLSearchParams(window.location.search).get("onboarding") === "1";
+  const search = new URLSearchParams(window.location.search);
+  const onboarding = search.get("onboarding") === "1";
+  const sessionExpiree = search.get("session") === "expired";
+  const returnTo = search.get("returnTo");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -70,9 +73,10 @@ export default function LoginPage() {
     try {
       const res = await api.post("/login", { email, mot_de_passe: password });
       login(res.data.user, res.data.token);
-      navigate(res.data.user.role === "admin"
-        ? "/admin"
-        : onboarding ? "/dashboard/formations?onboarding=1" : "/dashboard");
+      const destination = returnTo?.startsWith("/dashboard") || returnTo?.startsWith("/admin")
+        ? returnTo
+        : onboarding ? "/dashboard/formations?onboarding=1" : "/dashboard";
+      navigate(res.data.user.role === "admin" ? "/admin" : destination, { replace: true });
     } catch (err) {
       setMsg(err.response?.data?.message || "Impossible de joindre le serveur.");
       setLoading(false);
@@ -82,6 +86,11 @@ export default function LoginPage() {
   return (
     <div className="auth-page">
       <div className="auth-panel auth-panel--login">
+        {sessionExpiree && (
+          <div role="status" style={{ margin: "0 auto 16px", maxWidth: 440, padding: "12px 16px", borderRadius: 10, background: "#fff7e8", color: "#805400", fontSize: 14, lineHeight: 1.5 }}>
+            Votre session a expiré. Reconnectez-vous pour continuer ; vous reviendrez ensuite à la page demandée.
+          </div>
+        )}
         <div className="circle circle--tl" />
         <div className="circle circle--bl" />
         <div className="circle circle--gold" />
