@@ -29,13 +29,28 @@ const parcours = [
 export default function HomePage() {
   const navigate = useNavigate();
   const [catalogue, setCatalogue] = useState([]);
+  const [catalogueLoading, setCatalogueLoading] = useState(true);
+  const [catalogueError, setCatalogueError] = useState(false);
   const totalFormations = catalogue.reduce((total, item) => total + (Number(item.nb_formations) || 0), 0);
 
   useEffect(() => {
     let actif = true;
-    api.get("/parcours")
-      .then(({ data }) => { if (actif) setCatalogue(Array.isArray(data) ? data : []); })
-      .catch(() => { if (actif) setCatalogue([]); });
+    const chargerCatalogue = () => {
+      setCatalogueLoading(true);
+      setCatalogueError(false);
+      api.get("/parcours")
+        .then(({ data }) => {
+          if (!actif) return;
+          setCatalogue(Array.isArray(data) ? data : []);
+          setCatalogueError(!Array.isArray(data));
+        })
+        .catch(() => {
+          if (!actif) return;
+          setCatalogueError(true);
+        })
+        .finally(() => { if (actif) setCatalogueLoading(false); });
+    };
+    chargerCatalogue();
     return () => { actif = false; };
   }, []);
 
@@ -128,7 +143,16 @@ export default function HomePage() {
           <h2>Des parcours adaptés aux métiers qui recrutent.</h2>
         </div>
         <div className="home-domain-list">
-          {catalogue.length ? catalogue.map((item) => (
+          {catalogueLoading ? (
+            <span role="status">Chargement des parcours…</span>
+          ) : catalogueError ? (
+            <div role="alert" style={{ display: 'grid', gap: 10, justifyItems: 'start' }}>
+              <span>Les parcours ne peuvent pas être chargés pour le moment. Réessayez dans quelques instants.</span>
+              <button type="button" className="home-secondary-btn" onClick={() => window.location.reload()}>
+                Réessayer
+              </button>
+            </div>
+          ) : catalogue.length ? catalogue.map((item) => (
             <span key={item.id}>{item.titre}</span>
           )) : (
             <span>Les parcours seront affichés ici dès qu’ils seront disponibles.</span>
